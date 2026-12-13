@@ -1,59 +1,132 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Pengajuan & Penerbitan Surat Keterangan Tidak Terdaftar Register Kecelakaan Lalu Lintas
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Unit Gakkum, Satuan Lalu Lintas, Polres Bogor**
 
-## About Laravel
+Aplikasi layanan resmi pengajuan dan penerbitan *Surat Keterangan Tidak Terdaftar Register Kecelakaan Lalu Lintas* sebagai syarat pengurusan STNK pengganti di SAMSAT setelah STNK hilang.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 1. Teknologi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Framework:** Laravel 12, PHP 8.2+
+- **Database:** MySQL 8 (SQLite `:memory:` khusus untuk automated test)
+- **Antarmuka:** Blade + Tailwind CSS (mobile-first)
+- **PDF & QR:** `barryvdh/laravel-dompdf` (`isRemoteEnabled = false`) di balik antarmuka `App\Contracts\LetterRenderer`, serta `chillerlan/php-qrcode` (generasi QR lokal tanpa panggilan API eksternal)
+- **Queue:** Database queue (`QUEUE_CONNECTION=database`)
+- **Penyimpanan:** Disk `private` (`storage/app/private`, `serve => false`). Disk `public` tidak pernah digunakan untuk berkas pribadi, gambar tanda tangan, maupun PDF surat.
+- **Testing:** Pest PHP (`pestphp/pest`)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## 2. Instalasi & Konfigurasi
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. **Instal dependensi:**
+   ```bash
+   composer install
+   npm install && npm run build
+   ```
+2. **Konfigurasi `.env`:**
+   Salin `.env.example` ke `.env`, atur koneksi MySQL 8, lalu jalankan:
+   ```bash
+   php artisan key:generate
+   ```
+   Pastikan pengaturan keamanan aktif:
+   - `SESSION_ENCRYPT=true`
+   - `HASH_DRIVER=argon2id`
+   - `LETTER_SEQUENCE_START=974` (sehingga surat pertama mendapat nomor `975`)
+   - `APP_DEBUG=false` pada lingkungan produksi
+3. **Migrasi database:**
+   ```bash
+   php artisan migrate
+   ```
+4. **Buat akun admin pertama (hanya via CLI server):**
+   Tidak ada seeder kredensial default dan tidak ada halaman pendaftaran admin publik.
+   ```bash
+   php artisan admin:create
+   ```
+   Pada login pertama, admin wajib mengaktifkan autentikasi dua faktor (TOTP 2FA).
+5. **Jalankan queue worker & scheduler (produksi):**
+   ```bash
+   php artisan queue:work --queue=default
+   php artisan schedule:work
+   ```
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 3. Peran & Akses (RBAC)
 
-### Premium Partners
+1. **`admin`** (Unit Gakkum):
+   - Mengelola akun pemohon (buat, nonaktifkan/aktifkan, buka kunci; tidak dapat menonaktifkan diri sendiri atau admin aktif terakhir).
+   - Memverifikasi berkas pengajuan dan meminta perbaikan (`perbaikan_berkas`).
+   - Mencatat hasil pemeriksaan register kecelakaan manual (`pemeriksaan_register`) beserta bukti opsional.
+   - Mengisi formulir penerbitan surat manual, pratinjau nomor tanpa mengunci counter, mengonfirmasi temuan duplikat dengan alasan, dan menerbitkan surat resmi.
+   - Mengelola profil penandatangan dan gambar tanda tangan (hanya 1 profil aktif pada satu waktu; profil lama tersimpan sebagai arsip).
+   - Mencabut surat terbit dengan alasan wajib.
+   - Melihat `audit_log` dan mengunduh dokumen/surat.
+2. **`pemohon`** (Warga):
+   - Mendaftar mandiri (email terverifikasi, kata sandi min. 12 karakter, persetujuan UU 27/2022) atau dibuatkan akun oleh admin.
+   - Mengajukan permohonan dan mengubahnya selama status `diajukan` atau `perbaikan_berkas`.
+   - Mengunggah 4 dokumen wajib (`surat_tidak_terdaftar_tilang`, `foto_bpkb`, `foto_ktp`, `foto_kk`).
+   - Melihat status, catatan perbaikan, dan mengunduh surat terbit miliknya sendiri.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+---
 
-## Contributing
+## 4. Alur Kerja (State Machine)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Seluruh transisi ditegakkan oleh satu service class (`App\Services\PengajuanWorkflowService`) dan dicatat ke `audit_log`:
 
-## Code of Conduct
+```
+diajukan
+  ├─(admin, alasan wajib)──▶ perbaikan_berkas ──(pemohon ajukan ulang)──▶ diajukan
+  └─(admin, 4 berkas lengkap)──▶ dalam_verifikasi
+                                   ├─(register terdaftar + bukti)──▶ ditolak [akhir]
+                                   └─(register tidak terdaftar)──▶ siap_terbit
+                                                                     └─(admin terbitkan)──▶ diterbitkan
+                                                                                              └─(admin, alasan wajib)──▶ dicabut [akhir]
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## 5. Keamanan (OWASP Top 10:2025 & UU No. 27 Tahun 2022)
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- **A01 Broken Access Control:** Policy pada setiap model (`PengajuanPolicy`, `BerkasPolicy`, `SuratPolicy`, `UserPolicy`, `PenandatanganPolicy`, `AuditLogPolicy`), query pemohon dibatasi `user_id`, dan seluruh rute admin dilindungi `auth`, `active`, `2fa`, `admin.idle`, `role:admin`.
+- **A02 Security Misconfiguration:** `SecurityHeadersMiddleware` menyematkan `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan `Strict-Transport-Security`.
+- **A04 Cryptographic Failures:** Kata sandi di-hash dengan Argon2id; NIK dienkripsi (`encrypted` cast) dan diindeks via HMAC-SHA256 (`nik_hash`); `qr_token` acak 256-bit; SHA-256 pada seluruh berkas dan PDF surat.
+- **A05 Injection:** Parameter binding Eloquent, Blade escaping `{{ }}`, `isRemoteEnabled = false` pada Dompdf.
+- **A07 Authentication Failures:** Kata sandi min. 12 karakter + `Password::uncompromised()`; rate limit per akun & IP; penguncian sementara; regenerasi session ID; idle timeout admin 15 menit; TOTP 2FA wajib untuk admin; reset kata sandi 60 menit menghentikan seluruh sesi aktif.
+- **A08 Integrity:** Validasi ekstensi, tipe MIME asli dari isi (`finfo`), batas 5 MB, nama file UUID, penyimpanan di disk `private`, unduhan dengan `Content-Disposition: attachment`.
+- **A09 Logging:** `AuditLogger` mencatat peristiwa keamanan dan alur kerja tanpa pernah mencatat kata sandi, NIK plaintext, atau isi dokumen.
+- **Retensi & UU 27/2022:** `PurgeExpiredApplicantDocumentsJob` menghapus berkas pemohon dari disk `private` setelah 365 hari sejak surat terbit sambil mempertahankan catatan surat dan `audit_log`.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## 6. Menjalankan Tes & Audit
+
+```bash
+php artisan test
+composer audit
+npm audit
+```
+
+---
+
+## TODO / Hal Terbuka untuk Konfirmasi
+
+- [ ] **Ketersediaan ClamAV:** Saat ini `MALWARE_SCANNER=basic` menggunakan `BasicMagicBytesScanner` (validasi magic bytes biner & deteksi tag skrip berbahaya). Jika `clamdscan` / ClamAV tersedia di server produksi, set `MALWARE_SCANNER=clamav` dan `CLAMAV_BINARY` di `.env`.
+- [ ] **Redaksi Pesan Peringatan Duplikat:** Konfirmasikan redaksi final pesan peringatan duplikat pada `App\Services\DuplicateDetectionService` dengan pimpinan Unit Gakkum Satlantas Polres Bogor.
+- [ ] **Logo Resmi Tambahan & Kontak Layanan:** Logo Polri resmi telah ditempatkan di `public/images/logo/polri.png`. Konfirmasikan jika logo Korlantas dan logo Polres Bogor terpisah serta jam operasional & kontak resmi akan ditambahkan.
+
+---
+
+## 7. Panduan Desain & Antarmuka (UI/UX)
+
+- **Tipografi:** Menggunakan `"Arial Black", Arial, sans-serif` untuk seluruh antarmuka dengan skala `H1 32px`, `H2 24px`, `H3 20px`, `body 16px` (`line-height: 1.6`), dan `caption 13px` (minimal `12px`).
+- **Palet Warna (WCAG 2.2 AA >= 4.5:1):**
+  - Primer Navy: `#0B1F3A`
+  - Aksen Emas: `#C9A227`
+  - Latar: `#F5F7FA` | Permukaan: `#FFFFFF`
+  - Teks Utama: `#1A1A1A` | Teks Sekunder: `#5B6470` | Garis: `#E5E7EB`
+  - Status: Sukses `#137333`, Peringatan `#B54708`, Bahaya `#B42318`, Info `#1D4ED8` (selalu disertai teks eksplisit, tidak hanya warna).
+- **Komponen Blade (`resources/views/components/`):** `logo`, `button` (tinggi min. 44px), `input`, `select`, `file-upload`, `status-badge`, `data-table` (tabel di desktop, kartu di mobile), `confirm-modal`, `toast`, `banner`, `breadcrumb`, `pagination`, `empty-state`, `stepper`, dan `timeline`.
+- **Aturan Emoji:** Dilarang menggunakan emoji di mana pun dalam kode, antarmuka, pesan sistem, data contoh, maupun dokumentasi.
+- **Style Guide Lokal:** Tersedia pada rute `/style-guide` khusus saat `APP_ENV=local`.
