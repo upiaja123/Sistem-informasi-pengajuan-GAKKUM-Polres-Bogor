@@ -1,19 +1,10 @@
 <?php
 
-namespace Tests\Feature;
+test('public home page renders official service information', function () {
+    $response = $this->get('/');
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ExampleTest extends TestCase
-{
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
-    {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
-    }
-}
+    $response->assertOk()
+        ->assertSee('SATLANTAS POLRES BOGOR')
+        ->assertSee('Ajukan Permohonan')
+        ->assertSee('Masuk');
+});

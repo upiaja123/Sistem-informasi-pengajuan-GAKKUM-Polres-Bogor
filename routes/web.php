@@ -1,104 +1,187 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAccountController as AdminAccountController;
+use App\Http\Controllers\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\KecelakaanController as AdminKecelakaanController;
-use App\Http\Controllers\Admin\StnkController as AdminStnkController;
+use App\Http\Controllers\Admin\PenandatanganController as AdminPenandatanganController;
+use App\Http\Controllers\Admin\PengajuanController as AdminPengajuanController;
+use App\Http\Controllers\Admin\SecurityController as AdminSecurityController;
+use App\Http\Controllers\Admin\SuratIssuanceController as AdminSuratIssuanceController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\BerkasController;
+use App\Http\Controllers\PublicVerificationController;
+use App\Http\Controllers\SuratController;
 use App\Http\Controllers\User\DashboardController as UserDashboardController;
-use App\Http\Controllers\User\KecelakaanController as UserKecelakaanController;
-use App\Http\Controllers\User\StnkController as UserStnkController;
-use App\Models\StnkPersyaratanBerkas;
+use App\Http\Controllers\User\PengajuanController as UserPengajuanController;
+use App\Http\Controllers\User\ProfileController as UserProfileController;
+use App\Http\Controllers\User\SuratController as UserSuratController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return auth()->check()
-        ? redirect(auth()->user()->isAdmin() ? route('admin.dashboard') : route('user.dashboard'))
-        : redirect()->route('login');
-});
+    return view('welcome');
+})->name('home');
+
+Route::get('/style-guide', function () {
+    abort_unless(app()->isLocal(), 404);
+
+    return view('style-guide');
+})->name('style-guide');
 
 // Guest / Auth routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store']);
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
+
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store']);
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:5,1');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'createForgot'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'storeForgot'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'createReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'storeReset'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+// Authenticated session & security routes
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // Email verification
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+    Route::post('/email/verify/code', [EmailVerificationController::class, 'verifyEmailCode'])
+        ->middleware('throttle:10,1')
+        ->name('verification.email.code');
+    Route::post('/email/verify/whatsapp-send', [EmailVerificationController::class, 'sendWhatsappOtp'])
+        ->middleware('throttle:6,1')
+        ->name('verification.whatsapp.send');
+    Route::post('/email/verify/whatsapp-check', [EmailVerificationController::class, 'verifyWhatsappOtp'])
+        ->middleware('throttle:10,1')
+        ->name('verification.whatsapp.verify');
+
+    // Two-Factor Authentication (TOTP)
+    Route::get('/2fa/setup', [TwoFactorController::class, 'showSetup'])->name('2fa.setup');
+    Route::post('/2fa/setup', [TwoFactorController::class, 'storeSetup'])->middleware('throttle:10,1')->name('2fa.setup.store');
+    Route::get('/2fa/challenge', [TwoFactorController::class, 'showChallenge'])->name('2fa.challenge');
+    Route::post('/2fa/challenge', [TwoFactorController::class, 'verifyChallenge'])->middleware('throttle:10,1')->name('2fa.challenge.verify');
+    Route::post('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
+
+    Route::get('/berkas/{berkas}/download', [BerkasController::class, 'download'])->name('berkas.download');
+    Route::get('/surat/{surat}/download', [SuratController::class, 'download'])->name('surat.download');
 });
 
-// Area User
-Route::middleware(['auth', 'role:user'])->prefix('user')->name('user.')->group(function () {
+// Public verification endpoint (QR code target)
+Route::get('/verifikasi/{qrToken}', [PublicVerificationController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('verifikasi.show');
+
+// Area Pemohon
+Route::middleware(['auth', 'active', 'verified', '2fa', 'role:pemohon'])->prefix('user')->name('user.')->group(function () {
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('/stnk', [UserStnkController::class, 'index'])->name('stnk.index');
-    Route::get('/stnk/create', [UserStnkController::class, 'create'])->name('stnk.create');
-    Route::post('/stnk', [UserStnkController::class, 'store'])->name('stnk.store');
-    Route::get('/stnk/{stnk}', [UserStnkController::class, 'show'])->name('stnk.show');
-    Route::post('/stnk/{stnk}/upload-berkas', [UserStnkController::class, 'uploadBerkas'])->name('stnk.upload-berkas');
-    Route::post('/stnk/{stnk}/upload-berkas/{berkas}', [UserStnkController::class, 'uploadBerkasItem'])->name('stnk.upload-berkas-item');
+    Route::get('/pengajuan', [UserPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/create', [UserPengajuanController::class, 'create'])->name('pengajuan.create');
+    Route::post('/pengajuan', [UserPengajuanController::class, 'store'])->middleware('throttle:20,1')->name('pengajuan.store');
+    Route::get('/pengajuan/{pengajuan}', [UserPengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::get('/pengajuan/{pengajuan}/edit', [UserPengajuanController::class, 'edit'])->name('pengajuan.edit');
+    Route::put('/pengajuan/{pengajuan}', [UserPengajuanController::class, 'update'])->middleware('throttle:20,1')->name('pengajuan.update');
+    Route::post('/pengajuan/{pengajuan}/upload-berkas', [UserPengajuanController::class, 'uploadBerkas'])->middleware('throttle:20,1')->name('pengajuan.upload-berkas');
 
-    Route::get('/kecelakaan', [UserKecelakaanController::class, 'index'])->name('kecelakaan.index');
-    Route::get('/kecelakaan/create', [UserKecelakaanController::class, 'create'])->name('kecelakaan.create');
-    Route::post('/kecelakaan', [UserKecelakaanController::class, 'store'])->name('kecelakaan.store');
-    Route::get('/kecelakaan/{kecelakaan}', [UserKecelakaanController::class, 'show'])->name('kecelakaan.show');
-    Route::post('/kecelakaan/{kecelakaan}/pesan', [UserKecelakaanController::class, 'storeMessage'])->name('kecelakaan.pesan');
+    Route::get('/surat', [UserSuratController::class, 'index'])->name('surat.index');
+    Route::get('/profil', [UserProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profil', [UserProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [UserProfileController::class, 'updatePassword'])->name('profile.password');
 });
 
 // Area Admin
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active', '2fa', 'admin.idle', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/rekap/cetak', [AdminDashboardController::class, 'cetakReport'])->name('rekap.cetak');
 
-    Route::get('/stnk', [AdminStnkController::class, 'index'])->name('stnk.index');
-    Route::get('/stnk/{stnk}', [AdminStnkController::class, 'show'])->name('stnk.show');
-    Route::post('/stnk/{stnk}/kirim-contoh-berkas', [AdminStnkController::class, 'kirimContohBerkas'])->name('stnk.kirim-contoh-berkas');
-    Route::post('/stnk/{stnk}/persyaratan', [AdminStnkController::class, 'storePersyaratan'])->name('stnk.persyaratan.store');
-    Route::delete('/stnk/{stnk}/persyaratan/{berkas}', [AdminStnkController::class, 'destroyPersyaratan'])->name('stnk.persyaratan.destroy');
-    Route::post('/stnk/{stnk}/kirim-persyaratan', [AdminStnkController::class, 'kirimPersyaratan'])->name('stnk.kirim-persyaratan');
-    Route::post('/stnk/{stnk}/approve', [AdminStnkController::class, 'approve'])->name('stnk.approve');
-    Route::post('/stnk/{stnk}/reject', [AdminStnkController::class, 'reject'])->name('stnk.reject');
-    Route::post('/stnk/{stnk}/upload-dokumen-akhir', [AdminStnkController::class, 'uploadDokumenAkhir'])->name('stnk.upload-dokumen-akhir');
+    Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
+    Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+    Route::get('/users/{user}', [AdminUserController::class, 'show'])->name('users.show');
+    Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+    Route::post('/users/{user}/deactivate', [AdminUserController::class, 'deactivate'])->name('users.deactivate');
+    Route::post('/users/{user}/activate', [AdminUserController::class, 'activate'])->name('users.activate');
+    Route::post('/users/{user}/unlock', [AdminUserController::class, 'unlock'])->name('users.unlock');
 
-    Route::get('/kecelakaan', [AdminKecelakaanController::class, 'index'])->name('kecelakaan.index');
-    Route::get('/kecelakaan/{kecelakaan}', [AdminKecelakaanController::class, 'show'])->name('kecelakaan.show');
-    Route::post('/kecelakaan/{kecelakaan}/pesan', [AdminKecelakaanController::class, 'storeMessage'])->name('kecelakaan.pesan');
-    Route::post('/kecelakaan/{kecelakaan}/status', [AdminKecelakaanController::class, 'updateStatus'])->name('kecelakaan.status');
+    // Admin account management (separated from pemohon)
+    Route::get('/admins', [AdminAccountController::class, 'index'])->name('admins.index');
+    Route::get('/admins/create', [AdminAccountController::class, 'create'])->name('admins.create');
+    Route::post('/admins', [AdminAccountController::class, 'store'])->name('admins.store');
+    Route::get('/admins/{adminAccount}', [AdminAccountController::class, 'show'])->name('admins.show');
+    Route::get('/admins/{adminAccount}/edit', [AdminAccountController::class, 'edit'])->name('admins.edit');
+    Route::put('/admins/{adminAccount}', [AdminAccountController::class, 'update'])->name('admins.update');
+    Route::delete('/admins/{adminAccount}', [AdminAccountController::class, 'destroy'])->name('admins.destroy');
+    Route::post('/admins/{adminAccount}/deactivate', [AdminAccountController::class, 'deactivate'])->name('admins.deactivate');
+    Route::post('/admins/{adminAccount}/activate', [AdminAccountController::class, 'activate'])->name('admins.activate');
+    Route::post('/admins/{adminAccount}/unlock', [AdminAccountController::class, 'unlock'])->name('admins.unlock');
 
-    // Cek notifikasi pengaduan baru / belum ditangani secara real-time
+    Route::get('/pengajuan', [AdminPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{pengajuan}', [AdminPengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}/request-revision', [AdminPengajuanController::class, 'requestRevision'])->name('pengajuan.request-revision');
+    Route::post('/pengajuan/{pengajuan}/start-verification', [AdminPengajuanController::class, 'startVerification'])->name('pengajuan.start-verification');
+    Route::post('/pengajuan/{pengajuan}/register-check', [AdminPengajuanController::class, 'storeRegisterCheck'])->name('pengajuan.register-check');
+    Route::get('/register-evidence/{pemeriksaanRegister}/download', [AdminPengajuanController::class, 'downloadRegisterEvidence'])->name('register-evidence.download');
+
+    Route::get('/surat', [AdminSuratIssuanceController::class, 'index'])->name('surat.index');
+    Route::get('/pengajuan/{pengajuan}/surat/create', [AdminSuratIssuanceController::class, 'create'])->name('surat.create');
+    Route::post('/pengajuan/{pengajuan}/surat/preview', [AdminSuratIssuanceController::class, 'preview'])->name('surat.preview');
+    Route::post('/pengajuan/{pengajuan}/surat', [AdminSuratIssuanceController::class, 'store'])->name('surat.store');
+    Route::post('/surat/{surat}/revoke', [AdminSuratIssuanceController::class, 'revoke'])->name('surat.revoke');
+
+    Route::get('/penandatangan', [AdminPenandatanganController::class, 'index'])->name('penandatangan.index');
+    Route::get('/penandatangan/create', [AdminPenandatanganController::class, 'create'])->name('penandatangan.create');
+    Route::post('/penandatangan', [AdminPenandatanganController::class, 'store'])->name('penandatangan.store');
+    Route::get('/penandatangan/{penandatangan}', [AdminPenandatanganController::class, 'show'])->name('penandatangan.show');
+    Route::get('/penandatangan/{penandatangan}/edit', [AdminPenandatanganController::class, 'edit'])->name('penandatangan.edit');
+    Route::put('/penandatangan/{penandatangan}', [AdminPenandatanganController::class, 'update'])->name('penandatangan.update');
+    Route::post('/penandatangan/{penandatangan}/activate', [AdminPenandatanganController::class, 'activate'])->name('penandatangan.activate');
+    Route::delete('/penandatangan/{penandatangan}', [AdminPenandatanganController::class, 'destroy'])->name('penandatangan.destroy');
+    Route::get('/penandatangan/{penandatangan}/signature', [AdminPenandatanganController::class, 'showSignature'])->name('penandatangan.signature');
+
+    Route::get('/audit-log', [AdminAuditLogController::class, 'index'])->name('audit-log.index');
+    Route::get('/keamanan', [AdminSecurityController::class, 'index'])->name('security.index');
+    Route::put('/keamanan/password', [AdminSecurityController::class, 'updatePassword'])->name('security.password');
+    Route::post('/keamanan/revoke-sessions', [AdminSecurityController::class, 'revokeOtherSessions'])->name('security.revoke-sessions');
+
+    // Real-time pending submission check
     Route::get('/notifications/check', function () {
-        $countStnk = \App\Models\PengaduanStnk::where('status', 'diajukan')->count();
-        $countKecelakaan = \App\Models\PengaduanKecelakaan::where('status', 'baru')->count();
-        $total = $countStnk + $countKecelakaan;
+        $countStnk = \App\Models\Pengajuan::where('status', \App\Models\Pengajuan::STATUS_DIAJUKAN)->count();
 
         $items = [];
-        foreach (\App\Models\PengaduanKecelakaan::with('user')->where('status', 'baru')->latest()->take(4)->get() as $item) {
-            $items[] = [
-                'type' => 'kecelakaan',
-                'title' => $item->judul,
-                'user' => $item->user->name ?? 'Warga',
-                'time' => $item->created_at->diffForHumans(),
-                'location' => $item->nama_lokasi,
-                'url' => route('admin.kecelakaan.show', $item),
-            ];
-        }
-        foreach (\App\Models\PengaduanStnk::with('user')->where('status', 'diajukan')->latest()->take(4)->get() as $item) {
+        foreach (\App\Models\Pengajuan::with('user')->where('status', \App\Models\Pengajuan::STATUS_DIAJUKAN)->latest()->take(5)->get() as $item) {
             $items[] = [
                 'type' => 'stnk',
-                'title' => $item->merk_tipe ?: ($item->jenis_kendaraan ?: 'Pengaduan STNK'),
-                'plat' => $item->plat_nomor,
-                'user' => $item->nama_pemilik ?: ($item->nama_pemohon ?: ($item->user->name ?? 'Warga')),
+                'title' => $item->jenis.' / '.$item->merk.' '.$item->tipe,
+                'plat' => $item->formatted_no_pol,
+                'user' => $item->nama_pemilik,
                 'time' => $item->created_at->diffForHumans(),
-                'url' => route('admin.stnk.show', $item),
+                'url' => route('admin.pengajuan.show', $item),
             ];
         }
 
         return response()->json([
-            'total' => $total,
+            'total' => $countStnk,
             'count_stnk' => $countStnk,
-            'count_kecelakaan' => $countKecelakaan,
             'items' => $items,
         ]);
     })->name('notifications.check');

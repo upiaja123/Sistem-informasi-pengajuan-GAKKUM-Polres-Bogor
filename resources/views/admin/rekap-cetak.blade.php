@@ -81,21 +81,16 @@
             <h5 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-1.5">
                 <span>I. RINGKASAN STATISTIK PENGADUAN</span>
             </h5>
-            <div class="grid grid-cols-4 gap-3 border border-slate-200 rounded-2xl p-4 bg-slate-50/60 text-center">
+            <div class="grid grid-cols-3 gap-3 border border-slate-200 rounded-2xl p-4 bg-slate-50/60 text-center">
                 <div class="border-r border-slate-200 pr-2">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Pengaduan</span>
+                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Pengajuan</span>
                     <span class="text-2xl font-extrabold text-slate-900">{{ $total }}</span>
-                    <span class="text-[9px] text-slate-400 block mt-0.5">Laporan Masuk</span>
+                    <span class="text-[9px] text-slate-400 block mt-0.5">Permohonan Masuk</span>
                 </div>
                 <div class="border-r border-slate-200 pr-2">
-                    <span class="text-[10px] font-bold text-rose-600 uppercase block">Kasus Laka</span>
-                    <span class="text-2xl font-extrabold text-rose-600">{{ $count_laka }}</span>
-                    <span class="text-[9px] text-slate-400 block mt-0.5">Kecelakaan</span>
-                </div>
-                <div class="border-r border-slate-200 pr-2">
-                    <span class="text-[10px] font-bold text-amber-600 uppercase block">Pengaduan STNK</span>
+                    <span class="text-[10px] font-bold text-amber-600 uppercase block">Permohonan STNK</span>
                     <span class="text-2xl font-extrabold text-amber-600">{{ $count_stnk }}</span>
-                    <span class="text-[9px] text-slate-400 block mt-0.5">Surat Hilang</span>
+                    <span class="text-[9px] text-slate-400 block mt-0.5">Surat Keterangan</span>
                 </div>
                 <div>
                     <span class="text-[10px] font-bold text-emerald-600 uppercase block">Ditangani / Selesai</span>
@@ -105,55 +100,10 @@
             </div>
         </div>
 
-        {{-- Bagian II: Rincian Kasus Kecelakaan Lalu Lintas --}}
-        <div class="mb-8">
-            <h5 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-3">
-                II. RINCIAN PENGADUAN KEJADIAN KECELAKAAN LALU LINTAS ({{ $count_laka }} KASUS)
-            </h5>
-            <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead>
-                        <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
-                            <th class="py-2.5 px-3 w-10 text-center">No</th>
-                            <th class="py-2.5 px-3 w-28">Waktu Kejadian</th>
-                            <th class="py-2.5 px-3">Judul / Peristiwa Kejadian</th>
-                            <th class="py-2.5 px-3">Pelapor</th>
-                            <th class="py-2.5 px-3">Lokasi / Titik GPS</th>
-                            <th class="py-2.5 px-3 w-24 text-center">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200">
-                        @forelse($lakaList as $idx => $laka)
-                            <tr class="{{ $loop->even ? 'bg-slate-50/50' : '' }}">
-                                <td class="py-2 px-3 text-center font-medium text-slate-500">{{ $idx + 1 }}</td>
-                                <td class="py-2 px-3 text-[11px] text-slate-600">{{ $laka->created_at->translatedFormat('d/m/Y H:i') }}</td>
-                                <td class="py-2 px-3 font-semibold text-slate-900">{{ $laka->judul }}</td>
-                                <td class="py-2 px-3 text-slate-700">{{ $laka->user->name ?? 'Warga' }}</td>
-                                <td class="py-2 px-3 text-[11px] text-slate-600">
-                                    {{ $laka->nama_lokasi ?: ($laka->latitude ? $laka->latitude.', '.$laka->longitude : '-') }}
-                                </td>
-                                <td class="py-2 px-3 text-center">
-                                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase {{ $laka->status === 'selesai' ? 'bg-emerald-100 text-emerald-800' : ($laka->status === 'diproses' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800') }}">
-                                        {{ $laka->statusLabel() }}
-                                    </span>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="py-4 text-center text-slate-400 text-xs italic">
-                                    Tidak ada laporan kecelakaan pada periode ini.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {{-- Bagian III: Rincian Pengaduan Kehilangan STNK --}}
+        {{-- Bagian II: Rincian Pengajuan --}}
         <div class="mb-10">
             <h5 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-3">
-                III. RINCIAN PERMOHONAN KEHILANGAN STNK ({{ $count_stnk }} PERMOHONAN)
+                II. RINCIAN PERMOHONAN SURAT KETERANGAN STNK HILANG ({{ $count_stnk }} PERMOHONAN)
             </h5>
             <div class="overflow-x-auto border border-slate-200 rounded-2xl">
                 <table class="w-full text-left text-xs border-collapse">

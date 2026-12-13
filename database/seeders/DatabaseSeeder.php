@@ -2,26 +2,16 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    /**
+     * Seed application data without hardcoded default user or admin credentials.
+     * Create the first administrator via `php artisan admin:create`.
+     */
     public function run(): void
     {
-        User::create([
-            'name' => 'Admin Pengaduan',
-            'email' => 'admin@pengaduan.test',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
-        ]);
-
-        User::create([
-            'name' => 'Warga Contoh',
-            'email' => 'user@pengaduan.test',
-            'password' => Hash::make('password'),
-            'role' => 'user',
-        ]);
+        // Intentionally left empty: no default credentials are seeded.
     }
 }

@@ -1,8 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\PurgeExpiredApplicantDocumentsJob;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Schedule::job(new PurgeExpiredApplicantDocumentsJob())->daily();
+Schedule::command('queue:work --stop-when-empty --queue=default')
+    ->everyMinute()
+    ->withoutOverlapping();
