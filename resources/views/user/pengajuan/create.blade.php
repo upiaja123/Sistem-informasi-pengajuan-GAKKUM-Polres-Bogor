@@ -4,7 +4,10 @@
 @section('content')
 <div class="max-w-4xl mx-auto space-y-6"
      x-data="{
-        step: 1,
+        draftKey: 'pengajuan_wizard_draft_{{ auth()->id() }}',
+        draftSaved: false,
+        step: {{ $errors->hasAny(['no_pol', 'jenis', 'merk', 'tipe', 'tahun', 'warna', 'nomor_rangka', 'nomor_mesin', 'nomor_bpkb']) ? 2 : ($errors->hasAny(['surat_tidak_terdaftar_tilang', 'foto_bpkb', 'foto_ktp', 'foto_kk']) ? 3 : ($errors->has('consent') ? 4 : 1)) }},
+        hasOldInput: @js(count(old()) > 0),
         form: {
             nama_pemilik: @js(old('nama_pemilik', '')),
             nik: @js(old('nik', '')),
@@ -20,6 +23,43 @@
             nomor_rangka: @js(old('nomor_rangka', '')),
             nomor_mesin: @js(old('nomor_mesin', '')),
             nomor_bpkb: @js(old('nomor_bpkb', '')),
+        },
+        init() {
+            if (!this.hasOldInput) {
+                try {
+                    const raw = localStorage.getItem(this.draftKey);
+                    if (raw) {
+                        const saved = JSON.parse(raw);
+                        if (saved && saved.form) {
+                            this.form = { ...this.form, ...saved.form };
+                            if (saved.step >= 1 && saved.step <= 4) {
+                                this.step = saved.step;
+                            }
+                            this.draftSaved = true;
+                        }
+                    }
+                } catch (e) {}
+            }
+            this.$watch('form', () => this.persistDraft(), { deep: true });
+            this.$watch('step', () => this.persistDraft());
+        },
+        persistDraft() {
+            try {
+                localStorage.setItem(this.draftKey, JSON.stringify({ step: this.step, form: this.form }));
+                this.draftSaved = true;
+            } catch (e) {}
+        },
+        clearDraft() {
+            try { localStorage.removeItem(this.draftKey); } catch (e) {}
+            this.draftSaved = false;
+            this.step = 1;
+            this.form = {
+                nama_pemilik: '', nik: '',
+                no_hp: @js(auth()->user()->no_hp ?? ''),
+                email: @js(auth()->user()->email ?? ''),
+                alamat: '', no_pol: '', jenis: 'R2', merk: '', tipe: '',
+                tahun: '', warna: '', nomor_rangka: '', nomor_mesin: '', nomor_bpkb: '',
+            };
         },
         normalizePlateInput() {
             this.form.no_pol = (this.form.no_pol || '').toUpperCase().replace(/[\s-]+/g, '');
@@ -41,8 +81,17 @@
         <div>
             <h1 class="text-[28px] font-bold text-[#0B1F3A]">Formulir Pengajuan Surat Keterangan</h1>
             <p class="text-[14px] text-[#5B6470]">Lengkapi keempat langkah di bawah ini dengan data yang sesuai dokumen kendaraan.</p>
+            <p x-show="draftSaved" x-cloak class="text-[12px] font-bold text-[#137333] mt-1">
+                Draf isian tersimpan otomatis di perangkat ini.
+            </p>
         </div>
-        <x-button :href="route('user.pengajuan.index')" variant="secondary">Batal</x-button>
+        <div class="flex items-center gap-2">
+            <button type="button" x-show="draftSaved" x-cloak @click="clearDraft()"
+                    class="min-h-[36px] px-3 py-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[13px] font-bold text-[#5B6470] hover:text-[#B42318]">
+                Bersihkan Draf
+            </button>
+            <x-button :href="route('user.pengajuan.index')" variant="secondary">Batal</x-button>
+        </div>
     </div>
 
     {{-- Stepper --}}

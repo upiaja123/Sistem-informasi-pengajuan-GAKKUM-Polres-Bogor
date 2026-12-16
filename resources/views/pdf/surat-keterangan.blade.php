@@ -101,15 +101,31 @@
             margin-bottom: 14px;
         }
         .ttd-jabatan {
+            position: relative;
+            z-index: 2;
             font-weight: bold;
             line-height: 1.3;
         }
         .sig-wrap {
-            height: 68px;
+            position: relative;
+            width: 210px;
+            height: 72px;
             margin: 4px auto 2px auto;
             text-align: center;
+            overflow: visible;
+        }
+        .stamp-img {
+            position: absolute;
+            top: -24px;
+            left: 4px;
+            height: 118px;
+            width: 118px;
+            z-index: 1;
+            opacity: 0.85;
         }
         .sig-img {
+            position: relative;
+            z-index: 2;
             height: 66px;
             width: auto;
             max-width: 210px;
@@ -118,6 +134,8 @@
             display: block;
         }
         .signer-name {
+            position: relative;
+            z-index: 2;
             font-weight: bold;
             text-decoration: underline;
             margin-top: 2px;
@@ -219,6 +237,9 @@
                         @endforeach
                     </div>
                     <div class="sig-wrap">
+                        @if(!empty($stampDataUri))
+                            <img src="{{ $stampDataUri }}" alt="Stempel Resmi" class="stamp-img">
+                        @endif
                         @if(!empty($signatureDataUri))
                             <img src="{{ $signatureDataUri }}" alt="Tanda Tangan" class="sig-img">
                         @endif

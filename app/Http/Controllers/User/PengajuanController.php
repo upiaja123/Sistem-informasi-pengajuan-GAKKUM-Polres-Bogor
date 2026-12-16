@@ -79,7 +79,30 @@ class PengajuanController extends Controller
             Berkas::TYPE_KTP => ['required', 'file', 'max:5120'],
             Berkas::TYPE_KK => ['required', 'file', 'max:5120'],
         ], [
+            'required' => 'Kolom :attribute wajib diisi.',
+            'digits' => 'Kolom :attribute harus terdiri dari :digits digit angka.',
+            'email' => 'Format alamat email tidak valid.',
+            'max' => 'Ukuran atau panjang :attribute melebihi batas maksimal.',
             'consent.accepted' => 'Anda harus menyetujui pernyataan pemrosesan data pribadi.',
+        ], [
+            'nama_pemilik' => 'Nama Pemilik',
+            'nik' => 'NIK',
+            'alamat' => 'Alamat',
+            'no_hp' => 'No. HP / WhatsApp',
+            'email' => 'Email',
+            'no_pol' => 'Nomor Polisi',
+            'jenis' => 'Jenis Kendaraan',
+            'merk' => 'Merk',
+            'tipe' => 'Tipe',
+            'tahun' => 'Tahun',
+            'warna' => 'Warna',
+            'nomor_rangka' => 'Nomor Rangka',
+            'nomor_mesin' => 'Nomor Mesin',
+            'nomor_bpkb' => 'Nomor BPKB',
+            Berkas::TYPE_TILANG => 'Surat Tidak Terdaftar Tilang',
+            Berkas::TYPE_BPKB => 'Foto BPKB',
+            Berkas::TYPE_KTP => 'Foto KTP',
+            Berkas::TYPE_KK => 'Foto KK',
         ]);
 
         $user = $request->user();

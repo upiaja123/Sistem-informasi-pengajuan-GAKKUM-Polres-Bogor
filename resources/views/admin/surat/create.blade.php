@@ -178,21 +178,31 @@
             <div class="flex justify-end pt-4 text-center">
                 <div class="inline-block min-w-[220px] max-w-[260px]">
                     <div class="mb-3">Bogor, {{ \Carbon\Carbon::parse($pv['tanggal_surat'])->locale('id')->translatedFormat('d F Y') }}</div>
-                    <div class="whitespace-pre-line font-bold leading-snug">{{ $pv['signer']['jabatan_blok'] }}</div>
+                    <div class="whitespace-pre-line font-bold leading-snug relative" style="z-index: 2;">{{ $pv['signer']['jabatan_blok'] }}</div>
                     @php
                         $selectedSigner = $activeSigners->firstWhere('id', (int) old('penandatangan_id', $formInput['penandatangan_id'] ?? $activeSigners->first()?->id));
+                        $stampAsset = is_file(public_path('images/logo/stempel.png'))
+                            ? asset('images/logo/stempel.png')
+                            : (is_file(public_path('images/logo/stempel.svg')) ? asset('images/logo/stempel.svg') : null);
                     @endphp
                     @if($selectedSigner)
-                        <div class="my-1.5 flex justify-center">
+                        <div class="relative mx-auto flex items-center justify-center" style="width: 210px; height: 72px; margin-top: 6px; margin-bottom: 6px; overflow: visible;">
+                            @if($stampAsset)
+                                <img src="{{ $stampAsset }}"
+                                     alt="Stempel Resmi"
+                                     class="mix-blend-multiply"
+                                     style="position: absolute; top: -24px; left: 4px; width: 118px; height: 118px; z-index: 1; opacity: 0.85; pointer-events: none;">
+                            @endif
                             <img src="{{ route('admin.penandatangan.signature', $selectedSigner) }}"
                                  alt="Tanda Tangan {{ $selectedSigner->nama }}"
-                                 class="h-[66px] w-auto max-w-[210px] object-contain">
+                                 class="mix-blend-multiply"
+                                 style="position: relative; z-index: 2; height: 66px; width: auto; max-width: 210px; object-fit: contain;">
                         </div>
                     @else
-                        <div class="h-[66px]"></div>
+                        <div style="height: 72px;"></div>
                     @endif
-                    <div class="font-bold underline">{{ $pv['signer']['nama'] }}</div>
-                    <div class="font-bold">{{ $pv['signer']['pangkat'] }} NRP {{ $pv['signer']['nrp'] }}</div>
+                    <div class="font-bold underline relative" style="z-index: 2;">{{ $pv['signer']['nama'] }}</div>
+                    <div class="font-bold relative" style="z-index: 2;">{{ $pv['signer']['pangkat'] }} NRP {{ $pv['signer']['nrp'] }}</div>
                 </div>
             </div>
         </div>

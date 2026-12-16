@@ -2,6 +2,14 @@
 @section('title', 'Detail Pengajuan ' . $pengajuan->nomor_pengajuan)
 
 @section('content')
+@if(session('success'))
+<script>
+try {
+    localStorage.removeItem('pengajuan_wizard_draft_{{ auth()->id() }}');
+    localStorage.removeItem('pengajuan_edit_draft_{{ $pengajuan->id }}');
+} catch (e) {}
+</script>
+@endif
 <div class="space-y-6">
     <x-breadcrumb :items="[
         ['label' => 'Dashboard', 'url' => route('user.dashboard')],

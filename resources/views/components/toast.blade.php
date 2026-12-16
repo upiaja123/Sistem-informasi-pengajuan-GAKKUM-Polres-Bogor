@@ -18,6 +18,61 @@
         $toastType = 'info';
         $toastMessage = session('status');
     }
+
+    if (is_string($toastMessage) && $toastMessage !== '' && $toastType === 'danger') {
+        $technicalPatterns = [
+            'SQLSTATE',
+            'Exception',
+            'Illuminate\\',
+            'App\\',
+            'vendor/',
+            'vendor\\',
+            'Stack trace',
+            'C:\\',
+            '/var/',
+            '/home/',
+            'Call to undefined',
+            'Trying to access',
+            'Undefined ',
+            'syntax error',
+            'file_get_contents(',
+        ];
+
+        $isTechnical = false;
+        foreach ($technicalPatterns as $pattern) {
+            if (stripos($toastMessage, $pattern) !== false) {
+                $isTechnical = true;
+                break;
+            }
+        }
+
+        if ($isTechnical || str_starts_with($toastMessage, 'validation.')) {
+            $toastMessage = 'Terjadi kendala saat memproses permintaan. Silakan periksa kembali data yang Anda masukkan atau coba beberapa saat lagi.';
+        } else {
+            $fieldLabels = [
+                'nama_pemilik' => 'Nama Pemilik',
+                'no_hp' => 'Nomor HP / WhatsApp',
+                'no_pol' => 'Nomor Polisi',
+                'nomor_rangka' => 'Nomor Rangka',
+                'nomor_mesin' => 'Nomor Mesin',
+                'nomor_bpkb' => 'Nomor BPKB',
+                'email_code' => 'Kode Verifikasi Email',
+                'otp_code' => 'Kode OTP WhatsApp',
+                'surat_tidak_terdaftar_tilang' => 'Surat Tidak Terdaftar Tilang',
+                'foto_bpkb' => 'Foto BPKB',
+                'foto_ktp' => 'Foto KTP',
+                'foto_kk' => 'Foto KK',
+                'signature_image' => 'Gambar Tanda Tangan',
+                'jabatan_blok' => 'Blok Jabatan',
+                'valid_from' => 'Tanggal Mulai Berlaku',
+                'valid_to' => 'Tanggal Berakhir',
+                'tanggal_surat' => 'Tanggal Surat',
+                'penandatangan_id' => 'Penandatangan',
+                'revoke_reason' => 'Alasan Pencabutan',
+            ];
+            $toastMessage = str_replace(array_keys($fieldLabels), array_values($fieldLabels), $toastMessage);
+        }
+    }
 @endphp
 
 @if($toastMessage)

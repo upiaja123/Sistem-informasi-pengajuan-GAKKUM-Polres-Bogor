@@ -22,8 +22,8 @@ class EmailVerificationController extends Controller
     public function notice(Request $request): View|RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(
-                $request->user()->isAdmin() ? route('admin.dashboard') : route('user.dashboard')
+            return redirect()->route(
+                $request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard'
             );
         }
 
@@ -35,25 +35,26 @@ class EmailVerificationController extends Controller
     public function verify(EmailVerificationRequest $request): RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(
-                $request->user()->isAdmin() ? route('admin.dashboard') : route('user.dashboard')
+            return redirect()->route(
+                $request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard'
             );
         }
 
         $request->fulfill();
+        $request->session()->forget('url.intended');
 
         $this->auditLogger->log('email_verified', $request->user(), $request->user());
 
-        return redirect()->intended(
-            $request->user()->isAdmin() ? route('admin.dashboard') : route('user.dashboard')
+        return redirect()->route(
+            $request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard'
         )->with('success', 'Email Anda berhasil diverifikasi.');
     }
 
     public function resend(Request $request): RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(
-                $request->user()->isAdmin() ? route('admin.dashboard') : route('user.dashboard')
+            return redirect()->route(
+                $request->user()->isAdmin() ? 'admin.dashboard' : 'user.dashboard'
             );
         }
 
@@ -96,10 +97,11 @@ class EmailVerificationController extends Controller
 
         Cache::forget($cacheKey);
         $user->markEmailAsVerified();
+        $request->session()->forget('url.intended');
 
         $this->auditLogger->log('email_verified_via_code', $user, $user);
 
-        return redirect()->intended($user->isAdmin() ? route('admin.dashboard') : route('user.dashboard'))
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard')
             ->with('success', 'Email Anda berhasil diverifikasi.');
     }
 
@@ -174,10 +176,11 @@ class EmailVerificationController extends Controller
 
         Cache::forget($cacheKey);
         $user->markEmailAsVerified();
+        $request->session()->forget('url.intended');
 
         $this->auditLogger->log('account_verified_via_whatsapp', $user, $user);
 
-        return redirect()->intended($user->isAdmin() ? route('admin.dashboard') : route('user.dashboard'))
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard')
             ->with('success', 'Akun Anda berhasil diverifikasi melalui WhatsApp.');
     }
 }

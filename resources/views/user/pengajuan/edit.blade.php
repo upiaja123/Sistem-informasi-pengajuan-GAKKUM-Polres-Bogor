@@ -28,7 +28,7 @@
         </x-banner>
     @endif
 
-    <form method="POST" action="{{ route('user.pengajuan.update', $pengajuan) }}" enctype="multipart/form-data"
+    <form id="pengajuan-edit-form" method="POST" action="{{ route('user.pengajuan.update', $pengajuan) }}" enctype="multipart/form-data"
           class="bg-white border border-[#E5E7EB] rounded-[8px] shadow-sm p-6 sm:p-8 space-y-6">
         @csrf
         @method('PUT')
@@ -69,4 +69,39 @@
         </div>
     </form>
 </div>
+<script>
+(() => {
+    const form = document.getElementById('pengajuan-edit-form');
+    if (!form) return;
+    const key = 'pengajuan_edit_draft_{{ $pengajuan->id }}';
+    const hasOld = @json(count(old()) > 0);
+    if (!hasOld) {
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+                const data = JSON.parse(raw);
+                Object.entries(data).forEach(([name, val]) => {
+                    const el = form.elements.namedItem(name);
+                    if (el && el.type !== 'file' && el.type !== 'hidden' && el.type !== 'password') {
+                        el.value = val;
+                    }
+                });
+            }
+        } catch (e) {}
+    }
+    const save = () => {
+        try {
+            const data = {};
+            Array.from(form.elements).forEach((el) => {
+                if (el.name && el.type !== 'file' && el.type !== 'hidden' && el.type !== 'password' && el.type !== 'submit') {
+                    data[el.name] = el.value;
+                }
+            });
+            localStorage.setItem(key, JSON.stringify(data));
+        } catch (e) {}
+    };
+    form.addEventListener('input', save);
+    form.addEventListener('change', save);
+})();
+</script>
 @endsection

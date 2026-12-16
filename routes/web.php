@@ -57,15 +57,16 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Email verification
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/code', fn () => redirect()->route('verification.notice'));
+    Route::post('/email/verify/code', [EmailVerificationController::class, 'verifyEmailCode'])
+        ->middleware('throttle:10,1')
+        ->name('verification.email.code');
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
-    Route::post('/email/verify/code', [EmailVerificationController::class, 'verifyEmailCode'])
-        ->middleware('throttle:10,1')
-        ->name('verification.email.code');
     Route::post('/email/verify/whatsapp-send', [EmailVerificationController::class, 'sendWhatsappOtp'])
         ->middleware('throttle:6,1')
         ->name('verification.whatsapp.send');

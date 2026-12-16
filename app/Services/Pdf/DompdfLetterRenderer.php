@@ -21,7 +21,8 @@ class DompdfLetterRenderer implements LetterRenderer
             $bytes = Storage::disk('private')->get($sigPath);
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
             $mime = $finfo->buffer($bytes) ?: 'image/png';
-            $signatureDataUri = 'data:'.$mime.';base64,'.base64_encode($bytes);
+            $signatureDataUri = $this->makeWhiteTransparentDataUri($bytes, $mime)
+                ?? ('data:'.$mime.';base64,'.base64_encode($bytes));
         }
 
         $qrDataUri = null;
@@ -35,10 +36,12 @@ class DompdfLetterRenderer implements LetterRenderer
         }
 
         $logoDataUri = $this->loadMonochromeLogoDataUri();
+        $stampDataUri = $this->loadStampDataUri();
 
         $pdf = Pdf::loadView('pdf.surat-keterangan', [
             'letter' => $letterData,
             'logoDataUri' => $logoDataUri,
+            'stampDataUri' => $stampDataUri,
             'signatureDataUri' => $signatureDataUri,
             'qrDataUri' => $qrDataUri,
         ]);
@@ -79,5 +82,95 @@ class DompdfLetterRenderer implements LetterRenderer
         $bytes = file_get_contents($logoPath);
 
         return is_string($bytes) ? 'data:image/png;base64,'.base64_encode($bytes) : null;
+    }
+
+    private function loadStampDataUri(): ?string
+    {
+        $pngPath = public_path('images/logo/stempel.png');
+        if (is_file($pngPath)) {
+            $bytes = file_get_contents($pngPath);
+            if (is_string($bytes) && $bytes !== '') {
+                return $this->makeWhiteTransparentDataUri($bytes, 'image/png', 240)
+                    ?? ('data:image/png;base64,'.base64_encode($bytes));
+            }
+        }
+
+        $svgPath = public_path('images/logo/stempel.svg');
+        if (is_file($svgPath)) {
+            $bytes = file_get_contents($svgPath);
+            if (is_string($bytes) && $bytes !== '') {
+                return 'data:image/svg+xml;base64,'.base64_encode($bytes);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Downscale oversized images (max 420px wide) and convert near-white background
+     * pixels into transparent alpha so the signature overlays cleanly on top of
+     * the stamp layer inside DomPDF without high CPU or memory usage.
+     */
+    private function makeWhiteTransparentDataUri(string $bytes, string $mime, int $threshold = 235): ?string
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagepng')) {
+            return null;
+        }
+
+        $src = @imagecreatefromstring($bytes);
+        if ($src === false) {
+            return null;
+        }
+
+        $origWidth = imagesx($src);
+        if ($origWidth > 420 && function_exists('imagescale')) {
+            $scaled = @imagescale($src, 420);
+            if ($scaled !== false) {
+                imagedestroy($src);
+                $src = $scaled;
+            }
+        }
+
+        $width = imagesx($src);
+        $height = imagesy($src);
+
+        $dst = imagecreatetruecolor($width, $height);
+        if ($dst === false) {
+            imagedestroy($src);
+
+            return null;
+        }
+
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = (127 << 24) | 0xFFFFFF;
+        imagefill($dst, 0, 0, $transparent);
+
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $rgba = imagecolorat($src, $x, $y);
+                $alpha = ($rgba & 0x7F000000) >> 24;
+                $r = ($rgba >> 16) & 0xFF;
+                $g = ($rgba >> 8) & 0xFF;
+                $b = $rgba & 0xFF;
+
+                if ($alpha >= 120 || ($r >= $threshold && $g >= $threshold && $b >= $threshold)) {
+                    imagesetpixel($dst, $x, $y, $transparent);
+                } else {
+                    imagesetpixel($dst, $x, $y, ($alpha << 24) | ($r << 16) | ($g << 8) | $b);
+                }
+            }
+        }
+
+        ob_start();
+        imagepng($dst);
+        $pngBytes = ob_get_clean();
+
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        return is_string($pngBytes) && $pngBytes !== ''
+            ? 'data:image/png;base64,'.base64_encode($pngBytes)
+            : null;
     }
 }
