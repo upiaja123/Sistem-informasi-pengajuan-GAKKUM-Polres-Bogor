@@ -250,4 +250,47 @@ class LetterIssuanceService
             return $lockedSurat;
         });
     }
+
+    /**
+     * Permanently delete an issued letter, its PDF file, and return the underlying
+     * submission to siap_terbit so the admin can issue a replacement letter.
+     */
+    public function delete(Surat $surat, User $admin): void
+    {
+        $pdfPath = null;
+
+        DB::transaction(function () use ($surat, $admin, &$pdfPath) {
+            $lockedSurat = Surat::with('pengajuan')->whereKey($surat->id)->lockForUpdate()->firstOrFail();
+            $pengajuan = Pengajuan::whereKey($lockedSurat->pengajuan_id)->lockForUpdate()->firstOrFail();
+            $pdfPath = $lockedSurat->pdf_path;
+
+            $meta = [
+                'surat_id' => $lockedSurat->id,
+                'pengajuan_id' => $lockedSurat->pengajuan_id,
+                'nomor_surat' => $lockedSurat->nomor_surat,
+                'status' => $lockedSurat->status,
+                'pdf_sha256' => $lockedSurat->pdf_sha256,
+            ];
+
+            $lockedSurat->delete();
+
+            if (in_array($pengajuan->status, [Pengajuan::STATUS_DITERBITKAN, Pengajuan::STATUS_DICABUT], true)) {
+                $previousStatus = $pengajuan->status;
+                $pengajuan->status = Pengajuan::STATUS_SIAP_TERBIT;
+                $pengajuan->save();
+
+                $this->auditLogger->log('workflow_revert_after_surat_deleted', $admin, $pengajuan, [
+                    'from_status' => $previousStatus,
+                    'to_status' => Pengajuan::STATUS_SIAP_TERBIT,
+                    'nomor_surat' => $meta['nomor_surat'],
+                ]);
+            }
+
+            $this->auditLogger->log('surat_deleted', $admin, null, $meta);
+        });
+
+        if (is_string($pdfPath) && $pdfPath !== '' && Storage::disk('private')->exists($pdfPath)) {
+            Storage::disk('private')->delete($pdfPath);
+        }
+    }
 }

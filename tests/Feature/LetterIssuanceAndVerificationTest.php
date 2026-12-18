@@ -191,6 +191,44 @@ test('public verification page exposes only allowed fields and hides sensitive d
         ->assertDontSee('Kesalahan input data rahasia internal');
 });
 
+test('admin can delete an issued letter and submission returns to siap terbit', function () {
+    $admin = actingAsVerifiedAdmin();
+    $pemohon = User::factory()->create();
+    $signer = createActiveSigner();
+    $pengajuan = createPengajuanWithDocs($pemohon, ['status' => Pengajuan::STATUS_SIAP_TERBIT]);
+
+    $surat = app(LetterIssuanceService::class)->issue($pengajuan, $admin, [
+        'tanggal_surat' => '2026-12-09',
+    ], $signer);
+
+    $pdfPath = $surat->pdf_path;
+    Storage::disk('private')->assertExists($pdfPath);
+
+    $this->delete(route('admin.surat.destroy', $surat))
+        ->assertRedirect(route('admin.surat.index'));
+
+    expect(Surat::find($surat->id))->toBeNull();
+    expect($pengajuan->fresh()->status)->toBe(Pengajuan::STATUS_SIAP_TERBIT);
+    Storage::disk('private')->assertMissing($pdfPath);
+    expect(AuditLog::where('action', 'surat_deleted')->exists())->toBeTrue();
+
+    // A pemohon cannot delete letters.
+    actingAsVerifiedAdmin();
+    $surat2 = app(LetterIssuanceService::class)->issue(
+        createPengajuanWithDocs($pemohon, [
+            'status' => Pengajuan::STATUS_SIAP_TERBIT,
+            'no_pol' => 'F9999XYZ',
+        ]),
+        $admin,
+        ['tanggal_surat' => '2026-12-09'],
+        $signer
+    );
+
+    $this->actingAs($pemohon)->delete(route('admin.surat.destroy', $surat2))
+        ->assertRedirect(route('user.dashboard'));
+    expect(Surat::find($surat2->id))->not->toBeNull();
+});
+
 test('admin has full crud on signer profiles and cannot delete active signer', function () {
     $admin = actingAsVerifiedAdmin();
     $signer1 = createActiveSigner(['nama' => 'PEJABAT PERTAMA', 'nrp' => '10000001']);

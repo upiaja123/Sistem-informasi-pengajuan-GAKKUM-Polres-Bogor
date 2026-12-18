@@ -85,7 +85,7 @@ class LoginController extends Controller
 
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
-        $request->session()->forget('2fa_verified');
+        $request->session()->forget(['2fa_verified', 'url.intended']);
 
         if ($user->isAdmin()) {
             $request->session()->put('admin_last_activity', now()->timestamp);
@@ -103,7 +103,9 @@ class LoginController extends Controller
             return redirect()->route('2fa.challenge');
         }
 
-        return redirect()->intended($user->isAdmin() ? route('admin.dashboard') : route('user.dashboard'));
+        // Always land on the account owner's default dashboard. Deep links copied by
+        // another role/account must never leave the user on a forbidden or missing page.
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard');
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -10,8 +10,20 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string $role): Response
     {
-        if (! $request->user() || $request->user()->role !== $role) {
-            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
+        $user = $request->user();
+
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->role !== $role) {
+            if ($request->expectsJson()) {
+                abort(403, 'Anda tidak memiliki akses ke halaman ini.');
+            }
+
+            return redirect()
+                ->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard')
+                ->with('error', 'Anda tidak memiliki akses ke halaman tersebut. Anda diarahkan ke dashboard akun Anda.');
         }
 
         return $next($request);

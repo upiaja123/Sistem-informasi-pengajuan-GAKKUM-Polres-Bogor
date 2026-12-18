@@ -120,6 +120,17 @@ class SuratIssuanceController extends Controller
         return back()->with('success', 'Surat berhasil dicabut.');
     }
 
+    public function destroy(Request $request, Surat $surat): RedirectResponse
+    {
+        Gate::authorize('delete', $surat);
+
+        $nomorSurat = $surat->nomor_surat;
+        $this->issuanceService->delete($surat, $request->user());
+
+        return redirect()->route('admin.surat.index')
+            ->with('success', "Surat {$nomorSurat} berhasil dihapus. Pengajuan terkait dikembalikan ke status siap terbit.");
+    }
+
     /**
      * @return array<string, mixed>
      */

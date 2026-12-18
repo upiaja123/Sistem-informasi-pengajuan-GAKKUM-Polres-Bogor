@@ -75,6 +75,21 @@
                                     </x-slot>
                                 </x-confirm-modal>
                             @endif
+                            <x-confirm-modal :id="'delete-' . $surat->id"
+                                             title="Hapus Surat {{ $surat->nomor_surat }}"
+                                             message="Surat, berkas PDF, dan data verifikasinya akan dihapus permanen. Pengajuan terkait akan dikembalikan ke status Siap Terbit sehingga dapat diterbitkan ulang."
+                                             :action="route('admin.surat.destroy', $surat)"
+                                             method="DELETE"
+                                             confirmLabel="Hapus Surat"
+                                             confirmVariant="danger">
+                                <x-slot name="trigger">
+                                    <x-button type="button" variant="danger" size="icon" title="Hapus Surat" aria-label="Hapus Surat">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                    </x-button>
+                                </x-slot>
+                            </x-confirm-modal>
                         </div>
                     </td>
                 </tr>
@@ -106,6 +121,17 @@
                                 </x-confirm-modal>
                             @endif
                         </div>
+                        <x-confirm-modal :id="'delete-m-' . $surat->id"
+                                         title="Hapus Surat {{ $surat->nomor_surat }}"
+                                         message="Surat, berkas PDF, dan data verifikasinya akan dihapus permanen. Pengajuan terkait akan dikembalikan ke status Siap Terbit sehingga dapat diterbitkan ulang."
+                                         :action="route('admin.surat.destroy', $surat)"
+                                         method="DELETE"
+                                         confirmLabel="Hapus Surat"
+                                         confirmVariant="danger">
+                            <x-slot name="trigger">
+                                <x-button type="button" variant="danger" class="flex-1">Hapus</x-button>
+                            </x-slot>
+                        </x-confirm-modal>
                     </div>
                 @endforeach
             </x-slot>

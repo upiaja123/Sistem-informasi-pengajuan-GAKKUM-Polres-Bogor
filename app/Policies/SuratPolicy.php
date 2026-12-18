@@ -21,4 +21,9 @@ class SuratPolicy
     {
         return $actor->isAdmin() && ! $surat->isRevoked();
     }
+
+    public function delete(User $actor, Surat $surat): bool
+    {
+        return $actor->isAdmin();
+    }
 }

@@ -55,6 +55,12 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
+    Route::get('/dashboard', function () {
+        $user = request()->user();
+
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard');
+    })->name('dashboard');
+
     // Email verification
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::get('/email/verify/code', fn () => redirect()->route('verification.notice'));
@@ -93,6 +99,7 @@ Route::get('/verifikasi/{qrToken}', [PublicVerificationController::class, 'show'
 // Area Pemohon
 Route::middleware(['auth', 'active', 'verified', '2fa', 'role:pemohon'])->prefix('user')->name('user.')->group(function () {
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/', fn () => redirect()->route('user.dashboard'));
 
     Route::get('/pengajuan', [UserPengajuanController::class, 'index'])->name('pengajuan.index');
     Route::get('/pengajuan/create', [UserPengajuanController::class, 'create'])->name('pengajuan.create');
@@ -106,11 +113,18 @@ Route::middleware(['auth', 'active', 'verified', '2fa', 'role:pemohon'])->prefix
     Route::get('/profil', [UserProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [UserProfileController::class, 'update'])->name('profile.update');
     Route::put('/profil/password', [UserProfileController::class, 'updatePassword'])->name('profile.password');
+
+    // Catch copied/outdated deep links and return pemohon safely to their dashboard.
+    Route::get('/{any}', function () {
+        return redirect()->route('user.dashboard')
+            ->with('error', 'Halaman yang Anda buka tidak tersedia. Anda diarahkan ke dashboard akun Anda.');
+    })->where('any', '.*')->name('fallback');
 });
 
 // Area Admin
 Route::middleware(['auth', 'active', '2fa', 'admin.idle', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/', fn () => redirect()->route('admin.dashboard'));
     Route::get('/rekap/cetak', [AdminDashboardController::class, 'cetakReport'])->name('rekap.cetak');
 
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
@@ -148,6 +162,7 @@ Route::middleware(['auth', 'active', '2fa', 'admin.idle', 'role:admin'])->prefix
     Route::post('/pengajuan/{pengajuan}/surat/preview', [AdminSuratIssuanceController::class, 'preview'])->name('surat.preview');
     Route::post('/pengajuan/{pengajuan}/surat', [AdminSuratIssuanceController::class, 'store'])->name('surat.store');
     Route::post('/surat/{surat}/revoke', [AdminSuratIssuanceController::class, 'revoke'])->name('surat.revoke');
+    Route::delete('/surat/{surat}', [AdminSuratIssuanceController::class, 'destroy'])->name('surat.destroy');
 
     Route::get('/penandatangan', [AdminPenandatanganController::class, 'index'])->name('penandatangan.index');
     Route::get('/penandatangan/create', [AdminPenandatanganController::class, 'create'])->name('penandatangan.create');
@@ -186,4 +201,10 @@ Route::middleware(['auth', 'active', '2fa', 'admin.idle', 'role:admin'])->prefix
             'items' => $items,
         ]);
     })->name('notifications.check');
+
+    // Catch copied/outdated deep links and return admin safely to the admin dashboard.
+    Route::get('/{any}', function () {
+        return redirect()->route('admin.dashboard')
+            ->with('error', 'Halaman yang Anda buka tidak tersedia. Anda diarahkan ke dashboard admin.');
+    })->where('any', '.*')->name('fallback');
 });

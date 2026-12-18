@@ -12,6 +12,7 @@ use App\Services\Security\ClamAvScanner;
 use App\Services\Whatsapp\HttpGatewayWhatsappSender;
 use App\Services\Whatsapp\LogWhatsappSender;
 use Carbon\Carbon;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -38,6 +39,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Carbon::setLocale('id');
+
+        // Logged-in users who open guest URLs (login/register/reset) are sent back
+        // to the default dashboard that matches their own role.
+        RedirectIfAuthenticated::redirectUsing(function () {
+            $user = request()->user();
+
+            if (! $user) {
+                return route('login');
+            }
+
+            return $user->isAdmin()
+                ? route('admin.dashboard')
+                : route('user.dashboard');
+        });
 
         if ($this->app->environment('production') && str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

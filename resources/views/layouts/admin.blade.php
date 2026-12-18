@@ -15,7 +15,7 @@
 
     <div class="min-h-screen lg:h-screen lg:overflow-hidden flex">
         {{-- Desktop Sidebar --}}
-        <aside aria-label="Navigasi Admin" class="font-ui-arial hidden lg:flex lg:flex-col lg:w-64 lg:h-screen bg-[#0B1F3A] text-white shrink-0 border-r border-[#071529]">
+        <aside aria-label="Navigasi Admin" class="font-ui-arial hidden lg:flex lg:flex-col lg:w-64 lg:h-screen lg:overflow-hidden bg-[#0B1F3A] text-white shrink-0 border-r border-[#071529]">
             <div class="p-5 border-b border-white/15 flex items-center gap-3 shrink-0">
                 <x-logo size="md" />
                 <div class="leading-tight">
@@ -24,7 +24,7 @@
                 </div>
             </div>
 
-            <nav class="flex-1 overflow-y-auto p-4 space-y-1.5 text-[14px]">
+            <nav class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 space-y-1.5 text-[14px]">
                 <a href="{{ route('admin.dashboard') }}"
                    class="flex items-center min-h-[44px] px-3.5 rounded-[8px] font-bold {{ request()->routeIs('admin.dashboard') ? 'bg-white text-[#0B1F3A]' : 'text-white/90 hover:bg-white/10' }}">
                     Dashboard
@@ -79,7 +79,7 @@
             </div>
         </aside>
 
-        <div class="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-y-auto">
+        <div class="flex-1 flex flex-col min-w-0 min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
             {{-- Mobile / Top Header --}}
             <header class="font-ui-arial lg:hidden bg-[#FFFFE0] text-[#0B1F3A] border-b border-[#D9D9B8] sticky top-0 z-40">
                 <div class="px-4 h-16 flex items-center justify-between gap-3">
@@ -119,8 +119,10 @@
                 </nav>
             </header>
 
-            <main id="main-content" class="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                @yield('content')
+            <main id="main-content" class="flex-1 min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+                <div class="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                    @yield('content')
+                </div>
             </main>
         </div>
     </div>

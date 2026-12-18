@@ -181,9 +181,9 @@
                     <div class="whitespace-pre-line font-bold leading-snug relative" style="z-index: 2;">{{ $pv['signer']['jabatan_blok'] }}</div>
                     @php
                         $selectedSigner = $activeSigners->firstWhere('id', (int) old('penandatangan_id', $formInput['penandatangan_id'] ?? $activeSigners->first()?->id));
-                        $stampAsset = is_file(public_path('images/logo/stempel.png'))
-                            ? asset('images/logo/stempel.png')
-                            : (is_file(public_path('images/logo/stempel.svg')) ? asset('images/logo/stempel.svg') : null);
+                        $stampFilename = collect(['stample.png', 'stempel.png', 'stample.svg', 'stempel.svg'])
+                            ->first(fn ($file) => is_file(public_path('images/logo/'.$file)));
+                        $stampAsset = $stampFilename ? asset('images/logo/'.$stampFilename) : null;
                     @endphp
                     @if($selectedSigner)
                         <div class="relative mx-auto flex items-center justify-center" style="width: 210px; height: 72px; margin-top: 6px; margin-bottom: 6px; overflow: visible;">

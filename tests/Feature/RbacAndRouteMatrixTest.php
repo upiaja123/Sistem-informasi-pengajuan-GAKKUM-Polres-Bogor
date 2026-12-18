@@ -18,23 +18,39 @@ test('guest cannot access pemohon or admin routes', function () {
     $this->get('/admin/audit-log')->assertRedirect('/login');
 });
 
-test('pemohon cannot access any admin route', function () {
+test('pemohon opening admin deep links is redirected safely to pemohon dashboard', function () {
     $pemohon = User::factory()->create();
 
-    $this->actingAs($pemohon)->get('/admin/dashboard')->assertForbidden();
-    $this->actingAs($pemohon)->get('/admin/pengajuan')->assertForbidden();
-    $this->actingAs($pemohon)->get('/admin/users')->assertForbidden();
-    $this->actingAs($pemohon)->get('/admin/penandatangan')->assertForbidden();
-    $this->actingAs($pemohon)->get('/admin/audit-log')->assertForbidden();
-    $this->actingAs($pemohon)->post('/admin/users')->assertForbidden();
+    // Role mismatch never renders 403/404; the account returns to its own dashboard.
+    $this->actingAs($pemohon)->get('/admin/dashboard')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/admin/pengajuan')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/admin/users')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/admin/penandatangan')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/admin/audit-log')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->post('/admin/users')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/admin/tidak-ada')->assertRedirect(route('user.dashboard'));
 });
 
-test('admin cannot access pemohon-only submission routes', function () {
+test('admin opening pemohon deep links is redirected safely to admin dashboard', function () {
     actingAsVerifiedAdmin();
 
-    $this->get('/user/dashboard')->assertForbidden();
-    $this->get('/user/pengajuan')->assertForbidden();
-    $this->get('/user/pengajuan/create')->assertForbidden();
+    $this->get('/user/dashboard')->assertRedirect(route('admin.dashboard'));
+    $this->get('/user/pengajuan')->assertRedirect(route('admin.dashboard'));
+    $this->get('/user/pengajuan/create')->assertRedirect(route('admin.dashboard'));
+    $this->get('/user/tidak-ada')->assertRedirect(route('admin.dashboard'));
+});
+
+test('authenticated users opening login or root dashboard are sent to their role dashboard', function () {
+    $pemohon = User::factory()->create();
+    $this->actingAs($pemohon)->get('/login')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/register')->assertRedirect(route('user.dashboard'));
+    $this->actingAs($pemohon)->get('/dashboard')->assertRedirect(route('user.dashboard'));
+
+    $admin = actingAsVerifiedAdmin();
+    $this->actingAs($admin)->get('/login')->assertRedirect(route('admin.dashboard'));
+    $this->actingAs($admin)->get('/dashboard')->assertRedirect(route('admin.dashboard'));
+    $this->actingAs($admin)->get('/admin')->assertRedirect(route('admin.dashboard'));
+    $this->actingAs($admin)->get('/admin/tidak-ada')->assertRedirect(route('admin.dashboard'));
 });
 
 test('pemohon cannot access or guess urls belonging to another pemohon', function () {

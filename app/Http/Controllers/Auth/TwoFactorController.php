@@ -109,6 +109,7 @@ class TwoFactorController extends Controller
 
         $request->session()->regenerate();
         $request->session()->put('2fa_verified', true);
+        $request->session()->forget('url.intended');
 
         if ($user->isAdmin()) {
             $request->session()->put('admin_last_activity', now()->timestamp);
@@ -116,7 +117,7 @@ class TwoFactorController extends Controller
 
         $this->auditLogger->log('two_factor_verified', $user, $user);
 
-        return redirect()->intended($user->isAdmin() ? route('admin.dashboard') : route('user.dashboard'));
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.dashboard');
     }
 
     public function disable(Request $request): RedirectResponse

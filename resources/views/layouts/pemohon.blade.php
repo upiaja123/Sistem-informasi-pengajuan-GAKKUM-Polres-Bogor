@@ -7,7 +7,7 @@
     <title>@yield('title', 'Portal Pemohon - Satlantas Polres Bogor')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-full flex flex-col bg-[#C0C0C0] text-[#1A1A1A] antialiased" x-data="{ mobileOpen: false }">
+<body class="min-h-full flex flex-col bg-[#C0C0C0] text-[#1A1A1A] antialiased overflow-x-hidden" x-data="{ mobileOpen: false }">
     <a href="#main-content"
        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#0B1F3A] focus:text-white focus:rounded-[8px]">
         Lewati ke konten utama

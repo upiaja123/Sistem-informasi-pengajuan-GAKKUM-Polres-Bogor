@@ -86,20 +86,26 @@ class DompdfLetterRenderer implements LetterRenderer
 
     private function loadStampDataUri(): ?string
     {
-        $pngPath = public_path('images/logo/stempel.png');
-        if (is_file($pngPath)) {
-            $bytes = file_get_contents($pngPath);
-            if (is_string($bytes) && $bytes !== '') {
-                return $this->makeWhiteTransparentDataUri($bytes, 'image/png', 240)
-                    ?? ('data:image/png;base64,'.base64_encode($bytes));
+        // The official stamp asset is shipped as stample.png; keep stempel.* as fallback
+        // for environments where the file was renamed manually.
+        foreach (['stample.png', 'stempel.png'] as $filename) {
+            $pngPath = public_path('images/logo/'.$filename);
+            if (is_file($pngPath)) {
+                $bytes = file_get_contents($pngPath);
+                if (is_string($bytes) && $bytes !== '') {
+                    return $this->makeWhiteTransparentDataUri($bytes, 'image/png', 240)
+                        ?? ('data:image/png;base64,'.base64_encode($bytes));
+                }
             }
         }
 
-        $svgPath = public_path('images/logo/stempel.svg');
-        if (is_file($svgPath)) {
-            $bytes = file_get_contents($svgPath);
-            if (is_string($bytes) && $bytes !== '') {
-                return 'data:image/svg+xml;base64,'.base64_encode($bytes);
+        foreach (['stample.svg', 'stempel.svg'] as $filename) {
+            $svgPath = public_path('images/logo/'.$filename);
+            if (is_file($svgPath)) {
+                $bytes = file_get_contents($svgPath);
+                if (is_string($bytes) && $bytes !== '') {
+                    return 'data:image/svg+xml;base64,'.base64_encode($bytes);
+                }
             }
         }
 
